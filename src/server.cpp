@@ -89,27 +89,44 @@ void Server::StartAccept(int server_fd)
         }
 
         char buffer[4096];
-        ssize_t bytes = recv(client_fd, buffer, sizeof(buffer), 0);
-        buffer[bytes] = '\0';
+        ssize_t bytes = recv(client_fd, buffer, sizeof(buffer) - 1, 0); // leave space for null terminator
 
-        if (bytes > 0)
+        if (bytes <= 0)
         {
-            std::cout << "Received " << bytes << " bytes" << std::endl;
-
-            std::cout << buffer << std::endl;
+            close(client_fd);
+            continue;
         }
 
+        buffer[bytes] = '\0'; // Null-terminate buffer
+
+        std::cout << "Received " << bytes << " bytes" << std::endl;
+        std::cout << buffer << std::endl;
+
+        // --- Parse HTTP method ---
         std::string request(buffer);
         size_t method_end = request.find(' ');
+        std::string method;
         if (method_end != std::string::npos)
         {
-            std::string method = request.substr(0, method_end);
+            method = request.substr(0, method_end);
             std::cout << "HTTP Method: " << method << std::endl;
         }
         else
         {
             std::cout << "Could not parse HTTP method" << std::endl;
+            method = "UNKNOWN";
         }
+
+        // --- Build simple response ---
+        std::string response;
+        response = "HTTP/1.1 200 OK\r\n";
+        response += "Content-Type: text/plain\r\n";
+        response += "Connection: close\r\n";
+        response += "\r\n";                                     // End of headers
+        response += "Hello! You sent a " + method + " request"; // No need for Content-Length
+
+        // Send response
+        send(client_fd, response.c_str(), response.size(), 0);
 
         close(client_fd);
     }
